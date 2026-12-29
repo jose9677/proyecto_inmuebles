@@ -12,13 +12,31 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('users', function (Blueprint $table) {
-            $table->id();
-            $table->string('name');
+            $table->id('user_id');
+            $table->char('v_e', 1);
+            $table->unsignedInteger('ced');
+            $table->string('p_a', 255);
+            $table->string('s_a', 255)->nullable();
+            $table->string('p_n', 255);
+            $table->string('s_n', 255)->nullable();
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
+            $table->boolean('active');
+            $table->boolean('email_active');
+            $table->string('otp', 6)->nullable();
+            $table->string('api_token')->nullable();
+            $table->string('landline', 11)->nullable();
+            $table->string('mobile_phone',11)->nullable();
+            $table->boolean('blocked')->nullable();
             $table->rememberToken();
             $table->timestamps();
+
+            $table->unique(['v_e', 'ced'], 'users_v_e_ced_unique');
+
+            $table->foreignId('rol_id')
+              ->constrained('roles', 'rol_id') // Indica la tabla y su llave primaria personalizada
+              ->onUpdate('cascade');
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
