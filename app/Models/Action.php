@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Model;
 class Action extends Model
 {
      protected $fillable = [
-        'action_id',
         'description',
         'active',
         'module_id',

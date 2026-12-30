@@ -4,7 +4,7 @@
 - **PC:** Windows 10, 8 GB RAM (priorizar bajo consumo de memoria). Proyecto en `C:\xampp\htdocs\proyecto_inmuebles` (XAMPP en PATH).
 - **Stack verificado:** Laravel 13.48 (PHP 8.5.12), Composer 2.11.1, Node 26 / npm 11, Vite 8 + Tailwind CSS 4 (`@tailwindcss/vite`, sin Vue/React/Inertia).
 - **BD/colas:** PostgreSQL (`.env`: `DB_CONNECTION=pgsql`, `DB_HOST=127.0.0.1`, `DB_PORT=5432`, `DB_DATABASE=proyecto-inmuebles`, `DB_USERNAME=postgres`; contraseña en `.env`); `config/database.php` fija `search_path=negocio` en `pgsql`. `.env` usa `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` = `database` (compatible con PostgreSQL, pero requiere ejecutar `php artisan migrate` en esta BD; migraciones previas solo en SQLite).
-- **Estado real del código:** Laravel 13 + Sanctum v4.5 (auth API: `AuthController` con `register`/`login`/`logout` y rutas en `routes/api.php`; `User` usa `HasApiTokens`, `#[Fillable]`/`#[Hidden]`, `getAllPermittedActionIds()` y `generateOtp()`). Migraciones ejecutadas en PostgreSQL (incluida `personal_access_tokens`); modelos RBAC `Action` y `RolAction` y middleware `PassMiddleware` registrado como alias `pass` (aún sin usar en rutas). Sin tablas de dominio de inmuebles aún.
+- **Estado real del código:** Laravel 13 + Sanctum v4.5. Auth API en `routes/api.php`: públicas `POST /api/register` y `POST /api/login`; protegidas bajo `auth:sanctum` + middleware `pass` en prefijo `/api/auth` (`POST /api/auth/logout` exento de `pass`, `GET /api/auth` → `AuthController@getAllUsers`). `register` valida `v_e`, `ced`, nombres, `email`, `password` fuerte, `rol_id` y teléfonos, y usa transacción (`DB`) + `Log`. `User` usa `HasApiTokens`, `#[Fillable]`/`#[Hidden]`, `getAllPermittedActionIds()`, `generateOtp()` y `booted()` (mayúsculas en nombres y defaults `active`/`email_active`/`blocked`/`otp`). Modelos RBAC: `User`, `Rol`, `Module`, `Action`, `RolAction`; seeders: `RoleSeeder`, `ModuleSeeder`, `ActionSeeder`, `RolActionSeeder` (`DatabaseSeeder` solo invoca `RolActionSeeder`; el resto comentado). Middleware `PassMiddleware` registrado como alias `pass` y ya usado en rutas. Inconsistencias pendientes: `$incrementing=false` en `Rol`/`Module`/`Action` pese a PK bigserial, seeders con IDs fijos dependientes de orden (Role→Module→Action→RolAction) y `RolAction::$primaryKey` array. Migraciones aplicadas en PostgreSQL; sin tablas de dominio de inmuebles aún.
 - **Ramas git:** actual `dev_jm`; también existen `develop` y `master` (no hay PR/CI configurados).
 - **Ignorar `README.md` y `CLAUDE.md`:** son stubs genéricos. `CLAUDE.md` pide instalar `laravel/boost`; **no lo instales** salvo petición explícita.
 
@@ -14,6 +14,8 @@
 3. **Solicitud de Permiso:** Cierra cada propuesta exactamente con: `¿Me autorizas a aplicar estos cambios en el proyecto?`
 4. **Bitácora:** Tras aplicar un cambio autorizado, registra inmediatamente el resultado en "Historial de Cambios" al final de este archivo con marca temporal exacta (`[AAAA-MM-DD HH:MM:SS]`).
 5. **Dependencias:** Prohibido añadir/quitar paquetes en `composer.json`/`package.json` o ejecutar `npm install` sin justificar antes impacto en rendimiento y compatibilidad.
+6. **Gestión Automática de Pendientes:** Cada vez que realices una auditoría, detectes errores o propongas mejoras, convierte esos hallazgos en tareas con casilla (`- [ ]`) dentro de la sección `## 📋 Lista de Pendientes (Auditoría y Próximos Pasos)`. Cuando se complete y autorice una tarea, cámbiala a `- [x]` al mismo tiempo que actualizas el `Historial de Cambios`.
+
 
 ## ⚡ Ahorro de Tokens y RAM
 - **No leer/indexar:** `/vendor`, `/node_modules`, `/storage`, `/public/build`, `composer.lock`, `package-lock.json`, `.git`.
@@ -39,6 +41,29 @@
 - `resources/css/app.css` usa `@import 'tailwindcss'` y `@source` hacia `vendor/laravel/framework/.../Pagination` y `storage/framework/views`; no rompas esas rutas al editar CSS.
 - Al crear controladores/modelos, el namespace es `App\` (`app/`); factories `Database\Factories\`, seeders `Database\Seeders\`; tests `Tests\` (`tests/Feature`, `tests/Unit`, base `Tests\TestCase`).
 
+## 📋 Lista de Pendientes (Auditoría y Próximos Pasos)
+<!-- OpenCode mantendrá esta lista actualizada tras cada auditoría o tarea completada -->
+- [ ] Corregir `$incrementing = false` → `true` en `Rol`, `Module` y `Action` (PK bigserial) para que Eloquent sincronice los IDs generados.
+- [ ] Corregir `RolAction::$primaryKey` (array no soportado por Eloquent); definir estrategia para la PK compuesta o usar consultas directas.
+- [ ] Restringir en `AuthController@register` la respuesta `'error' => $th->getMessage()` a `config('app.debug')` para no filtrar detalles internos de BD.
+- [ ] Ocultar `otp` y `api_token` en `User` (`#[Hidden]`) para no exponerlos en `register`, `login` ni `getAllUsers`.
+- [ ] Corregir orden/IDs fijos de seeders: activar `RoleSeeder → ModuleSeeder → ActionSeeder → RolActionSeeder` en `DatabaseSeeder` y evitar IDs hardcodeados/FK fallidas en BD limpia.
+- [ ] Validar columnas de migraciones (`roles`, `modules`, `actions`, `roles_actions`, `users`) contra modelos, seeders y validaciones (no se leyeron migraciones en esta auditoría).
+- [ ] Confirmar si `password` sin `confirmed` es intencional; si no, restaurar `confirmed` y actualizar contrato de API/tests.
+- [ ] Minimizar `Log::info` de `register` para no registrar datos personales (`ced`, `email`, etc.).
+- [ ] Añadir relaciones Eloquent (`User→Rol`, `Rol→RolAction/actions`, `Module→actions`, `Action→module`) o documentar que se usan consultas directas.
+- [ ] Añadir tipo de retorno `JsonResponse` y comentario obligatorio a `AuthController@getAllUsers`.
+- [ ] Añadir comentarios obligatorios en `Rol.php`, `Module.php`, `RoleSeeder`, `ModuleSeeder`, `ActionSeeder` y `RolActionSeeder`.
+- [ ] Limpiar `routes/api.php`: eliminar import `Request` sin uso, añadir salto de línea final y retirar código comentado; confirmar/documentar cambio de `POST /api/logout` a `POST /api/auth/logout` y eliminación de `GET /api/user`.
+- [ ] Limpiar `DatabaseSeeder`: quitar import `RolAction` sin uso y código comentado de `User::factory()` desactualizado (`name` ya no es fillable).
+- [ ] Proteger `Str::upper($user->p_a/p_n)` en `User::booted()` para valores nulos si se crean usuarios por factory u otros flujos.
+- [ ] Verificar que `ActionSeeder` (`route=api/auth`, `method=GET`) coincida con `PassMiddleware` y `GET /api/auth`; probar autorización con `pass`.
+- [ ] Ejecutar `composer run test` y `./vendor/bin/pint --test app config database routes tests` tras aplicar correcciones.
+- [ ] Siguiente paso funcional: crear migraciones/tablas del dominio de inmuebles e implementar endpoints/CRUD (pendiente de diseño).
+
+---
+
+
 ## 🕒 Historial de Cambios
 <!-- Registro estricto en formato [AAAA-MM-DD HH:MM:SS] -->
 - *[2026-10-13 21:35:00]:* Proyecto inicializado correctamente. Se configuraron las marcas de tiempo detalladas, el protocolo de control "Human-in-the-loop", el relevo automático de tokens y la documentación obligatoria mediante comentarios en el código backend.
@@ -56,3 +81,5 @@
 - *[2026-12-28 20:42:38]:* Renombrada migración `2026_12_28_222028_create_roles_table.php` a `0000_01_01_000000_create_roles_table.php` para ejecutar `roles` antes de `users` (`users.rol_id` FK a `roles.rol_id`), manteniendo intactas las migraciones base `0001_01_01_*`. Orden resultante: roles → users/password_reset_tokens/sessions → cache → jobs → personal_access_tokens → modules → actions → roles_actions. Sin ciclos; tipos bigint compatibles. No se ejecutó `php artisan migrate`.
 - *[2026-12-28 20:47:13]:* Ejecutado `php artisan migrate` (previa verificación con `--pretend`) en PostgreSQL: 8 migraciones OK en orden (`roles`, `users`, `cache`, `jobs`, `personal_access_tokens`, `modules`, `actions`, `roles_actions`). Tablas base y `personal_access_tokens` creadas; llaves foráneas aplicadas sin errores. Nota: `--pretend` ya había creado la tabla `migrations`.
 - *[2026-12-28 22:17:59]:* Auditoría de cambios manuales sin commit (`git status`): modificados `app/Models/User.php` (`#[Fillable]`, `#[Hidden]`, `getAllPermittedActionIds()`, `generateOtp()`) y `bootstrap/app.php` (alias middleware `pass` → `PassMiddleware`); nuevos `app/Http/Middleware/PassMiddleware.php` (valida usuario autenticado y acción por ruta/método contra permisos del rol, 403 si no autorizado), `app/Models/Action.php` y `app/Models/RolAction.php` (RBAC). Sintaxis PHP OK. Inconsistencias detectadas sin corregir: `User` sin `$primaryKey='user_id'`; `Action::$incrementing=false` pese a `action_id bigserial`; `RolAction::$primaryKey` con array (Eloquent no soporta PK compuesta); alias `pass` aún sin usar en rutas. No se modificaron archivos en esta auditoría.
+- *[2026-12-29 20:42:00]:* Auditoría de cambios manuales sin commit (`git status --short` / `git diff --stat`): modificados `AuthController` (registro ampliado con validación fuerte y transacción, nuevo `getAllUsers`), `User` (`booted()` y PK explícita), `Action` (sin `action_id` en fillable), `DatabaseSeeder` (solo `RolActionSeeder` activo) y `routes/api.php` (grupo `auth:sanctum`+`pass` bajo `/api/auth`); nuevos `Rol`, `Module`, `RoleSeeder`, `ModuleSeeder`, `ActionSeeder` y `RolActionSeeder`. Sintaxis PHP OK (`php -l`). Detectado sin corregir: `$incrementing=false` en modelos RBAC con PK serial, orden/IDs fijos en seeders (fallo de FK en BD limpia), `$th->getMessage()` expuesto al cliente, datos sensibles (`otp`/`api_token`) no ocultos en `getAllUsers`, rutas antiguas comentadas y falta de comentarios obligatorios en varios archivos nuevos. No se modificó ningún archivo en esta auditoría.
+- *[2026-12-29 21:00:00]:* Actualizado `AGENTS.md` con la lista de pendientes derivada de la auditoría de cambios manuales: archivos modificados (`AuthController`, `User`, `Action`, `DatabaseSeeder`, `routes/api.php`) y nuevos (`Rol`, `Module`, `RoleSeeder`, `ModuleSeeder`, `ActionSeeder`, `RolActionSeeder`); pendientes priorizados de seguridad (`$th->getMessage()`, `otp`/`api_token`), integridad (`$incrementing=false`, `RolAction::$primaryKey`, seeders con orden/IDs fijos), validación de migraciones, relaciones, comentarios obligatorios y pruebas. No se modificó código de la aplicación.

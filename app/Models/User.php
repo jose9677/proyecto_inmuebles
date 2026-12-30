@@ -10,9 +10,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Support\Str;
 
 #[Fillable([
-    'user_id',
     'v_e',
     'ced',
     'p_a',
@@ -78,4 +78,28 @@ class User extends Authenticatable
 
         return $randomString;
     }
+
+    //metodo para asiganar valores por defecto a estos campos en el registro...
+    protected static function booted(): void
+    {
+        // Se ejecuta antes de guardar (tanto en create como en update)
+        static::saving(function (User $user) {
+            $user->p_a = Str::upper($user->p_a);
+            $user->s_a = $user->s_a ? Str::upper($user->s_a) : null;
+            $user->p_n = Str::upper($user->p_n);
+            $user->s_n = $user->s_n ? Str::upper($user->s_n) : null;
+        });
+
+        // Se ejecuta únicamente la primera vez que se crea el registro
+        static::creating(function (User $user) {
+            $user->active ??= false;
+            $user->email_active ??= false;
+            $user->blocked ??= false;
+            $user->otp ??= $user->generateOtp();
+        });
+    }
+
+    protected $table = 'users';
+    protected $primaryKey = 'user_id';
+    public $incrementing = true;
 }
