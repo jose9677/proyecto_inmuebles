@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -34,7 +35,7 @@ use Illuminate\Support\Str;
     'updated_at',
     'rol_id'
     ])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'otp', 'api_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -53,6 +54,13 @@ class User extends Authenticatable
         ];
     }
 
+    // Rol asignado al usuario (FK rol_id -> roles.rol_id).
+    public function rol(): BelongsTo
+    {
+        return $this->belongsTo(Rol::class, 'rol_id', 'rol_id');
+    }
+
+    // IDs de acciones permitidas: consulta directa al pivote (PK compuesta).
     public function getAllPermittedActionIds()
     {
         $rol_actions = RolAction::where('rol_id', $this->rol_id)
@@ -84,9 +92,10 @@ class User extends Authenticatable
     {
         // Se ejecuta antes de guardar (tanto en create como en update)
         static::saving(function (User $user) {
-            $user->p_a = Str::upper($user->p_a);
+            // Normalizar a mayúsculas solo si el valor no es nulo.
+            $user->p_a = $user->p_a ? Str::upper($user->p_a) : null;
             $user->s_a = $user->s_a ? Str::upper($user->s_a) : null;
-            $user->p_n = Str::upper($user->p_n);
+            $user->p_n = $user->p_n ? Str::upper($user->p_n) : null;
             $user->s_n = $user->s_n ? Str::upper($user->s_n) : null;
         });
 

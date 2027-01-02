@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
+// Modelo Module: agrupación de acciones del sistema (PK bigserial).
 class Module extends Model
 {
     protected $fillable = [
@@ -19,5 +21,12 @@ class Module extends Model
 
     protected $table = 'modules';
     protected $primaryKey = 'module_id';
-    public $incrementing = false;
+    // PK bigserial: Eloquent debe sincronizar el ID generado por la BD.
+    public $incrementing = true;
+
+    // Acciones que pertenecen a este módulo.
+    public function actions(): HasMany
+    {
+        return $this->hasMany(Action::class, 'module_id', 'module_id');
+    }
 }
